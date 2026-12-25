@@ -24,5 +24,8 @@ import Testing
         #expect(0 == TSTimestamp.decode(Data([17, 0, 1, 0, 1])))
         #expect(Data([49, 0, 1, 0, 1]) == TSTimestamp.encode(0, TSTimestamp.ptsDtsMask))
         #expect(Data([17, 0, 1, 0, 1]) == TSTimestamp.encode(0, TSTimestamp.ptsMask))
+        // Bits above the 33-bit clock (a negative or wrapped time) must not reach the prefix bits.
+        #expect(Data([0x1F, 0xFF, 0xFF, 0xFF, 0xFF]) == TSTimestamp.encode(-1, TSTimestamp.ptsMask))
+        #expect(Data([0x31, 0, 1, 0, 1]) == TSTimestamp.encode(Int64(1) << 33, TSTimestamp.ptsDtsMask))
     }
 }

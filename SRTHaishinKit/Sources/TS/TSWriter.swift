@@ -79,6 +79,11 @@ final class TSWriter {
     }
     private var videoTimeStamp: CMTime = .invalid
     private var audioTimeStamp: CMTime = .invalid
+    /// Audio and video count from one base, so the time between them survives (each media used
+    /// to start from its own first buffer, which shifted the sound against the picture by the
+    /// video encoder's delay). The first buffer of either sets it, a second early: the other
+    /// one's first buffer can be a little older, and a timestamp must not go below zero.
+    private var baseTimeStamp: CMTime = .invalid
     private var clockTimeStamp: CMTime = .zero
     private var segmentDuration: Double = TSWriter.defaultSegmentDuration
     private var rotatedTimeStamp: CMTime = .zero
@@ -101,9 +106,9 @@ final class TSWriter {
             return
         }
         if audioTimeStamp == .invalid {
-            audioTimeStamp = when.makeTime()
+            audioTimeStamp = sharedBase(for: when.makeTime())
             if pcrPID == TSWriter.defaultAudioPID {
-                clockTimeStamp = audioTimeStamp
+                clockTimeStamp = when.makeTime()
             }
         }
         if var pes = PacketizedElementaryStream(audioBuffer, when: when, timeStamp: audioTimeStamp) {
@@ -117,17 +122,18 @@ final class TSWriter {
         }
     }
 
-    /// Appends a buffer.
-    func append(_ sampleBuffer: CMSampleBuffer) {
+    /// Appends a buffer. Returns false when it wasn't written (before both formats are known).
+    @discardableResult
+    func append(_ sampleBuffer: CMSampleBuffer) -> Bool {
         guard canWriteFor else {
-            return
+            return false
         }
         switch sampleBuffer.formatDescription?.mediaType {
         case .video:
             if videoTimeStamp == .invalid {
-                videoTimeStamp = sampleBuffer.presentationTimeStamp
+                videoTimeStamp = sharedBase(for: sampleBuffer.presentationTimeStamp)
                 if pcrPID == Self.defaultVideoPID {
-                    clockTimeStamp = videoTimeStamp
+                    clockTimeStamp = sampleBuffer.presentationTimeStamp
                 }
             }
             if var pes = PacketizedElementaryStream(sampleBuffer, timeStamp: videoTimeStamp) {
@@ -140,10 +146,19 @@ final class TSWriter {
                     timeStamp: timestamp,
                     randomAccessIndicator: !sampleBuffer.isNotSync
                 )
+                return true
             }
+            return false
         default:
-            break
+            return false
         }
+    }
+
+    private func sharedBase(for timeStamp: CMTime) -> CMTime {
+        if baseTimeStamp == .invalid {
+            baseTimeStamp = CMTimeSubtract(timeStamp, CMTime(value: 1, timescale: 1))
+        }
+        return baseTimeStamp
     }
 
     /// Clears the writer object for new transport stream.
@@ -158,6 +173,7 @@ final class TSWriter {
         pmt = TSProgramMap()
         videoTimeStamp = .invalid
         audioTimeStamp = .invalid
+        baseTimeStamp = .invalid
         clockTimeStamp = .zero
         rotatedTimeStamp = .zero
         expectedMedias.removeAll()

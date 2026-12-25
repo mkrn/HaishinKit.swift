@@ -129,11 +129,8 @@ public actor SRTConnection: NetworkConnection {
         }
     }
 
-    /// Closes a connection.
+    /// Closes a connection, also one that is still connecting or failed to connect.
     public func close() async {
-        guard uri != nil else {
-            return
-        }
         await networkMonitor?.stopRunning()
         networkMonitor = nil
         for stream in streams {

@@ -199,9 +199,10 @@ extension SRTStream: _Stream {
         switch sampleBuffer.formatDescription?.mediaType {
         case .video:
             if sampleBuffer.formatDescription?.isCompressed == true {
-                frameCount &+= 1
                 writer.videoFormat = sampleBuffer.formatDescription
-                writer.append(sampleBuffer)
+                if writer.append(sampleBuffer) {
+                    frameCount &+= 1
+                }
             } else {
                 outgoing.append(sampleBuffer)
                 outputs.forEach { $0.stream(self, didOutput: sampleBuffer) }
@@ -225,9 +226,10 @@ extension SRTStream: _Stream {
     }
 
     public func dispatch(_ event: NetworkMonitorEvent) async {
-        await bitRateStrategy?.adjustBitrate(event, stream: self)
+        // Before the strategy runs, so it reads this interval's frames.
         currentFPS = frameCount
         frameCount = 0
+        await bitRateStrategy?.adjustBitrate(event, stream: self)
     }
 }
 

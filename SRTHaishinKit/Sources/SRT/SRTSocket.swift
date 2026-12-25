@@ -100,6 +100,13 @@ final actor SRTSocket {
         socket = srt_create_socket()
     }
 
+    deinit {
+        // A socket that failed to connect, or was never opened, still holds libsrt resources.
+        if socket != SRT_INVALID_SOCK {
+            srt_close(socket)
+        }
+    }
+
     init(socket: SRTSOCKET, options: [SRTSocketOption]) async throws {
         self.socket = socket
         guard configure(options, restriction: .post) else {
@@ -154,6 +161,8 @@ final actor SRTSocket {
         }()
         guard status != SRT_ERROR else {
             let reason = SRTRejectReason(socket: socket) ?? .unknown
+            srt_close(socket)
+            socket = SRT_INVALID_SOCK
             throw Error.rejected(reason)
         }
         switch url.mode {
@@ -287,7 +296,10 @@ extension SRTSocket: AsyncRunner {
 extension SRTSocket: NetworkTransportReporter {
     // MARK: NetworkTransportReporter
     func makeNetworkTransportReport() -> NetworkTransportReport {
-        _ = bstats()
+        if bstats() == SRT_ERROR {
+            // The socket is gone: don't report the last interval's numbers again.
+            perf = .init()
+        }
         let performanceData = self.performanceData
         return .init(
             queueBytesOut: Int(performanceData.byteSndBuf),
