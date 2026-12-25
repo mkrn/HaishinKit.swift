@@ -15,6 +15,10 @@ public actor SRTStream {
     }
 
     @Published public private(set) var readyState: StreamReadyState = .idle
+    /// The number of encoded video frames handed to the transport stream writer in the last
+    /// network monitor interval (about a second), like RTMPStream.currentFPS.
+    public private(set) var currentFPS: UInt16 = 0
+    private var frameCount: UInt16 = 0
     public private(set) var videoTrackId: UInt8? = UInt8.max
     public private(set) var audioTrackId: UInt8? = UInt8.max
     package var outputs: [any StreamOutput] = []
@@ -195,6 +199,7 @@ extension SRTStream: _Stream {
         switch sampleBuffer.formatDescription?.mediaType {
         case .video:
             if sampleBuffer.formatDescription?.isCompressed == true {
+                frameCount &+= 1
                 writer.videoFormat = sampleBuffer.formatDescription
                 writer.append(sampleBuffer)
             } else {
@@ -221,6 +226,8 @@ extension SRTStream: _Stream {
 
     public func dispatch(_ event: NetworkMonitorEvent) async {
         await bitRateStrategy?.adjustBitrate(event, stream: self)
+        currentFPS = frameCount
+        frameCount = 0
     }
 }
 

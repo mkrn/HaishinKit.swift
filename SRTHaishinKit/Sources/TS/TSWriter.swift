@@ -26,8 +26,13 @@ final class TSWriter {
             var data = ESSpecificData()
             data.streamType = audioFormat.formatDescription.streamType
             data.elementaryPID = Self.defaultAudioPID
+            // A new format replaces the stream's entry instead of adding a second one with the
+            // same PID, and the continuity counter only starts over with the first format.
+            pmt.elementaryStreamSpecificData.removeAll { $0.elementaryPID == Self.defaultAudioPID }
             pmt.elementaryStreamSpecificData.append(data)
-            audioContinuityCounter = 0
+            if oldValue == nil {
+                audioContinuityCounter = 0
+            }
             writeProgramIfNeeded()
         }
     }
@@ -40,8 +45,12 @@ final class TSWriter {
             var data = ESSpecificData()
             data.streamType = videoFormat.streamType
             data.elementaryPID = Self.defaultVideoPID
+            // See audioFormat: replace the entry, keep counting packets.
+            pmt.elementaryStreamSpecificData.removeAll { $0.elementaryPID == Self.defaultVideoPID }
             pmt.elementaryStreamSpecificData.append(data)
-            videoContinuityCounter = 0
+            if oldValue == nil {
+                videoContinuityCounter = 0
+            }
             writeProgramIfNeeded()
         }
     }
