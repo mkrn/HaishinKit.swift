@@ -157,7 +157,13 @@ public actor SRTStream {
 
     private func startMixerInputConsumers() {
         let (audioStream, audioContinuation) = AsyncStream.makeStream(of: (AVAudioPCMBuffer, AVAudioTime).self)
-        let (videoStream, videoContinuation) = AsyncStream.makeStream(of: CMSampleBuffer.self)
+        // Bounded like RTMPStream's: if this actor falls behind, keep the newest frames instead
+        // of piling up raw frames (each holds a pixel buffer from the compositor's pool).
+        let videoInputBufferCounts = outgoing.videoInputBufferCounts
+        let (videoStream, videoContinuation) = AsyncStream.makeStream(
+            of: CMSampleBuffer.self,
+            bufferingPolicy: 0 < videoInputBufferCounts ? .bufferingNewest(videoInputBufferCounts) : .unbounded
+        )
         mixerAudioContinuation = audioContinuation
         mixerVideoContinuation = videoContinuation
         Task {

@@ -16,7 +16,9 @@ public struct PiPHKViewRepresentable: UIViewRepresentable {
     /// Specifies the videoGravity for PiPHKView.
     public var videoGravity: AVLayerVideoGravity = .resizeAspect
 
-    private var view = PiPHKView(frame: .zero)
+    /// Applied when SwiftUI makes the view. A view stored here would be made again, with its
+    /// renderer, every time the parent's body runs, and then thrown away.
+    private var selectedTrack: UInt8?? = .none
 
     /// Creates a view representable.
     public init(previewSource: any PreviewSource, videoGravity: AVLayerVideoGravity = .resizeAspect) {
@@ -26,13 +28,18 @@ public struct PiPHKViewRepresentable: UIViewRepresentable {
 
     /// Selects track id for streaming.
     public func track(_ id: UInt8?) -> Self {
-        Task { @MainActor in
-            await view.selectTrack(id, mediaType: .video)
-        }
-        return self
+        var copy = self
+        copy.selectedTrack = .some(id)
+        return copy
     }
 
     public func makeUIView(context: Context) -> PiPHKView {
+        let view = PiPHKView(frame: .zero)
+        if case .some(let id) = selectedTrack {
+            Task { @MainActor in
+                await view.selectTrack(id, mediaType: .video)
+            }
+        }
         previewSource.connect(to: view)
         return view
     }
@@ -60,7 +67,9 @@ public struct PiPHKViewRepresentable: NSViewRepresentable {
     /// Specifies the videoGravity for PiPHKView.
     public var videoGravity: AVLayerVideoGravity = .resizeAspect
 
-    private var view = PiPHKView(frame: .zero)
+    /// Applied when SwiftUI makes the view. A view stored here would be made again, with its
+    /// renderer, every time the parent's body runs, and then thrown away.
+    private var selectedTrack: UInt8?? = .none
 
     /// Creates a view representable.
     public init(previewSource: any PreviewSource, videoGravity: AVLayerVideoGravity = .resizeAspect) {
@@ -70,13 +79,18 @@ public struct PiPHKViewRepresentable: NSViewRepresentable {
 
     /// Selects track id for streaming.
     public func track(_ id: UInt8?) -> Self {
-        Task { @MainActor in
-            await view.selectTrack(id, mediaType: .video)
-        }
-        return self
+        var copy = self
+        copy.selectedTrack = .some(id)
+        return copy
     }
 
     public func makeNSView(context: Context) -> PiPHKView {
+        let view = PiPHKView(frame: .zero)
+        if case .some(let id) = selectedTrack {
+            Task { @MainActor in
+                await view.selectTrack(id, mediaType: .video)
+            }
+        }
         previewSource.connect(to: view)
         return view
     }
