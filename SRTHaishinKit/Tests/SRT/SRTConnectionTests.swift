@@ -5,6 +5,31 @@ import libsrt
 @testable import SRTHaishinKit
 
 @Suite struct SRTConnectionTests {
+    /// libsrt 1.5.4 counts srt_startup() only while its garbage collector is stopped, so the
+    /// first srt_cleanup() of any connection stopped it and closed every socket, also those of
+    /// connections still in use: the go-live that replaced an unused SRT connection failed at
+    /// once with invalidState (HQ-709).
+    @Test func releasingAConnectionKeepsTheOthersSocket() async throws {
+        var unused: SRTConnection? = SRTConnection()
+        let connection = SRTConnection()
+        #expect(await unused?.connected == false)
+        unused = nil
+        // Let the released connection's deinit run.
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        // Nobody listens on this port. A working socket sends its handshake until conntimeo and
+        // fails with timeout; a socket libsrt already closed fails at once without sending.
+        let started = Date()
+        do {
+            try await connection.connect(URL(string: "srt://127.0.0.1:10009?conntimeo=1500"))
+            Issue.record("connected to a port nobody listens on")
+        } catch SRTConnection.Error.failedToConnect(let reason) {
+            #expect(reason == .timeout)
+        } catch {
+            Issue.record("the socket was closed before connecting: \(error) after \(Date().timeIntervalSince(started)) s")
+        }
+        await connection.close()
+    }
+
     @Test func streamid_success() async throws {
         Task {
             let listener = SRTConnection()

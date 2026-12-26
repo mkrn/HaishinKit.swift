@@ -35,15 +35,23 @@ public actor SRTConnection: NetworkConnection {
     private var listener: SRTSocket?
     private var networkMonitor: NetworkMonitor?
 
+    /// libsrt 1.5.4 counts srt_startup() only while its garbage collector is stopped. With two
+    /// connections alive, the first srt_cleanup() stopped it and closed every socket, also the
+    /// other connection's: the go-live that replaced an unused connection failed at once with
+    /// invalidState (HQ-709). So libsrt starts once for the process and stays up; its collector
+    /// thread wakes once a second.
+    private static let libsrtStarted: Void = {
+        _ = srt_startup()
+    }()
+
     /// Creates an object.
     public init() {
-        srt_startup()
+        _ = Self.libsrtStarted
         socket = SRTSocket()
     }
 
     deinit {
         streams.removeAll()
-        srt_cleanup()
     }
 
     /// Gets a SRTSocketOption.
