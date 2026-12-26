@@ -12,7 +12,15 @@ protocol VTSessionConvertible {
     func setOption(_ option: VTSessionOption) -> OSStatus
     func setOptions(_ options: Set<VTSessionOption>) -> OSStatus
     func convert(_ sampleBuffer: CMSampleBuffer, continuation: AsyncStream<CMSampleBuffer>.Continuation?) throws
+    /// forceKeyFrame: encode this frame as a keyframe (compression only; decoders ignore it).
+    func convert(_ sampleBuffer: CMSampleBuffer, forceKeyFrame: Bool, continuation: AsyncStream<CMSampleBuffer>.Continuation?) throws
     func invalidate()
+}
+
+extension VTSessionConvertible {
+    func convert(_ sampleBuffer: CMSampleBuffer, forceKeyFrame: Bool, continuation: AsyncStream<CMSampleBuffer>.Continuation?) throws {
+        try convert(sampleBuffer, continuation: continuation)
+    }
 }
 
 extension VTSessionConvertible where Self: VTSession {

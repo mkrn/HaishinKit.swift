@@ -93,6 +93,11 @@ package final class OutgoingStream {
     package func append(video sampleBuffer: CMSampleBuffer) {
         videoCodec.append(sampleBuffer)
     }
+
+    /// Encodes the next video frame as a keyframe.
+    package func requestKeyFrame() {
+        videoCodec.requestKeyFrame()
+    }
 }
 
 extension OutgoingStream: Runner {

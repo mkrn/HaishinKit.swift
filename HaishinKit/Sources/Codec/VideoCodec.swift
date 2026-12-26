@@ -28,6 +28,8 @@ final class VideoCodec {
     private var startedAt: CMTime = .zero
     private var continuation: AsyncStream<CMSampleBuffer>.Continuation?
     private var invalidateSession = true
+    /// The next encoded frame is a keyframe (requestKeyFrame()).
+    private var needsKeyFrame = false
     private var presentationTimeStamp: CMTime = .zero
     private(set) var isRunning = false
     private(set) var inputFormat: CMFormatDescription? {
@@ -67,13 +69,21 @@ final class VideoCodec {
                 try session.convert(sampleBuffer, continuation: continuation)
             } else {
                 if useFrame(sampleBuffer.presentationTimeStamp) {
-                    try session.convert(sampleBuffer, continuation: continuation)
+                    let forceKeyFrame = needsKeyFrame
+                    needsKeyFrame = false
+                    try session.convert(sampleBuffer, forceKeyFrame: forceKeyFrame, continuation: continuation)
                     presentationTimeStamp = sampleBuffer.presentationTimeStamp
                 }
             }
         } catch {
             logger.warn(error)
         }
+    }
+
+    /// Encodes the next frame as a keyframe, so a viewer whose picture broke (packets lost for
+    /// good on the way) gets a clean one now instead of at the next scheduled keyframe.
+    func requestKeyFrame() {
+        needsKeyFrame = true
     }
 
     func makeImageBufferAttributes(_ mode: VTSessionMode) -> [NSString: AnyObject]? {

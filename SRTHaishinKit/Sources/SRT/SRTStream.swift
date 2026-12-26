@@ -194,6 +194,12 @@ extension SRTStream: _Stream {
         outgoing.audioSettings = audioSettings
     }
 
+    /// Encodes the next video frame as a keyframe: after packets were lost for good, the
+    /// receiver's picture stays broken until the next keyframe, up to a keyframe interval away.
+    public func requestKeyFrame() {
+        outgoing.requestKeyFrame()
+    }
+
     public func setVideoSettings(_ videoSettings: VideoCodecSettings) throws {
         guard Self.supportedVideoCodecs.contains(videoSettings.format) else {
             throw Error.unsupportedCodec
